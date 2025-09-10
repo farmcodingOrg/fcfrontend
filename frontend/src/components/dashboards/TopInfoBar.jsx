@@ -19,21 +19,21 @@ const TopInfoBar = ({ status, weather, location, time }) => {
   }, [rotatingItems.length]);
 
   return (
-    <div className="bg-light-panel dark:bg-dark-panel shadow-md p-3 px-6 flex justify-between items-center flex-wrap gap-4 animate-fadeInDown">
+    <div className="bg-gray-900 shadow-lg p-3 px-6 flex justify-between items-center flex-wrap gap-4 animate-fadeInDown">
       <div className="flex gap-6 items-center text-sm md:text-base">
         <div>
-          📍 <span className="font-semibold">지역:</span>{' '}
-          <span className="text-primary">{location}</span>
+          📍 <span className="font-semibold text-white/80">지역:</span>{' '}
+          <span className="text-primary text-white/80">{location}</span>
         </div>
         <div>
-          ⏰ <span className="font-semibold">시간:</span>{' '}
-          <span className="text-primary">{time.toLocaleTimeString('ko-KR')}</span>
+          ⏰ <span className="font-semibold text-white/80">시간:</span>{' '}
+          <span className="text-primary text-white/80">{time.toLocaleTimeString('ko-KR')}</span>
         </div>
       </div>
       <div className="text-sm md:text-base min-w-[220px] text-right transition-opacity duration-300">
         {rotatingItems[infoIndex].icon}{' '}
-        <span className="font-semibold">{rotatingItems[infoIndex].label}:</span>{' '}
-        <span className="text-primary font-bold">{rotatingItems[infoIndex].value}</span>
+        <span className="font-semibold text-white/80">{rotatingItems[infoIndex].label}:</span>{' '}
+        <span className="text-primary font-bold text-white/80">{rotatingItems[infoIndex].value}</span>
       </div>
     </div>
   );

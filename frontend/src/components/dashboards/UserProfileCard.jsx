@@ -8,32 +8,57 @@ const UserProfileCard = ({ user, profile }) => {
   const xpProgress = (profile.xp / xpForNextLevel) * 100;
 
   return (
-    <div className="card">
-      <div className="flex items-center gap-4 mb-4">
-        {user?.photoURL && <img src={user.photoURL} alt="User" className="w-14 h-14 rounded-full" />}
+    <div className="bg-white dark:bg-gray-800 shadow-md rounded-2xl p-6 w-full max-w-md">
+      {/* 상단 프로필 */}
+      <div className="flex items-center gap-4 mb-6">
+        {user?.photoURL && (
+          <img
+            src={user.photoURL}
+            alt="User"
+            className="w-14 h-14 rounded-full object-cover shadow-sm"
+          />
+        )}
         <div>
-          <h3 className="text-xl font-bold">{user?.displayName || '게스트 농부'}</h3>
-          <p className="text-sm text-gray-500">나의 농장 현황</p>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            {user?.displayName || '게스트 농부'}
+          </h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">나의 농장 현황</p>
         </div>
       </div>
-      <div className="space-y-3">
-        <div className="flex justify-between">
-          <span className="flex gap-2"><AwardIcon className="w-5 h-5 text-yellow-500"/>레벨</span>
-          <span>{profile.level}</span>
+
+      {/* 정보 리스트 */}
+      <div className="space-y-4 text-gray-700 dark:text-gray-200">
+        <div className="flex justify-between items-center">
+          <span className="flex items-center gap-2">
+            <AwardIcon className="w-5 h-5 text-yellow-500" /> 레벨
+          </span>
+          <span className="font-medium">{profile.level}</span>
         </div>
-        <div className="flex justify-between">
-          <span className="flex gap-2"><CoinIcon className="w-5 h-5 text-amber-500"/>코인</span>
-          <span>{profile.coins}</span>
+
+        <div className="flex justify-between items-center">
+          <span className="flex items-center gap-2">
+            <CoinIcon className="w-5 h-5 text-amber-500" /> 코인
+          </span>
+          <span className="font-medium">{profile.coins}</span>
         </div>
+
         <div>
-          <span>XP {profile.xp}/{xpForNextLevel}</span>
-          <div className="w-full bg-gray-200 h-2 rounded-full">
-            <div className="bg-primary h-2 rounded-full" style={{ width: `${xpProgress}%` }}></div>
+          <span className="text-sm font-medium">
+            XP {profile.xp}/{xpForNextLevel}
+          </span>
+          <div className="w-full bg-gray-200 dark:bg-gray-700 h-2 rounded-full mt-1">
+            <div
+              className="bg-primary h-2 rounded-full transition-all duration-300"
+              style={{ width: `${xpProgress}%` }}
+            ></div>
           </div>
         </div>
-        <div className="flex justify-between">
-          <span className="flex gap-2"><LeafIcon className="w-5 h-5 text-green-500"/>재배 중</span>
-          <span>{currentCrop ? currentCrop.name : '없음'}</span>
+
+        <div className="flex justify-between items-center">
+          <span className="flex items-center gap-2">
+            <LeafIcon className="w-5 h-5 text-green-500" /> 재배 중
+          </span>
+          <span className="font-medium">{currentCrop ? currentCrop.name : '없음'}</span>
         </div>
       </div>
     </div>

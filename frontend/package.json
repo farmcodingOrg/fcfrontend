@@ -18,6 +18,7 @@
     "tailwindcss": "3.4.17"
   },
   "dependencies": {
+    "blockly": "^12.3.0",
     "firebase": "^12.2.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

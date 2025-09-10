@@ -108,28 +108,28 @@ const Tutorial = ({ steps, currentStepIndex, onNext, onPrev, onClose }) => {
       ></div>
 
       <div
-        className="fixed bg-white rounded-lg shadow-2xl p-4 w-80 animate-fadeInUp"
+        className="fixed bg-gray-900 rounded-lg shadow-2xl p-4 w-80 animate-fadeInUp"
         style={tooltipStyle}
       >
-        <h4 className="font-bold text-lg mb-2 text-primary">{step.title}</h4>
-        <p className="text-sm mb-4">{step.content}</p>
+        <h4 className="font-bold text-lg mb-2 text-white/80">{step.title}</h4>
+        <p className="text-sm mb-4 text-white/80">{step.content}</p>
 
         <div className="flex justify-between items-center">
-          <button onClick={onClose} className="text-xs hover:underline">
+          <button onClick={onClose} className="text-xs hover:underline text-white/80">
             튜토리얼 종료
           </button>
           <div className="flex gap-2">
             {!isFirstStep && (
-              <button onClick={onPrev} className="btn-secondary text-sm py-1 px-3">
+              <button onClick={onPrev} className="btn-secondary text-sm py-1 px-3 text-white/80">
                 이전
               </button>
             )}
             {isLastStep ? (
-              <button onClick={onClose} className="btn-primary text-sm py-1 px-3">
+              <button onClick={onClose} className="btn-primary text-sm py-1 px-3 text-white/80">
                 완료!
               </button>
             ) : (
-              <button onClick={onNext} className="btn-primary text-sm py-1 px-3">
+              <button onClick={onNext} className="btn-primary text-sm py-1 px-3 text-white/80">
                 다음
               </button>
             )}

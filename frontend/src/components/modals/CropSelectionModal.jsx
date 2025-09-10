@@ -25,7 +25,7 @@ const CropSelectionModal = ({ onClose, profile, onSave, isInitialSelection = fal
         onClick={handleOverlayClick}
       >
         <div
-          className="bg-light-panel dark:bg-dark-panel rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-fadeInUp"
+          className="bg-gray-900 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-fadeInUp"
           onClick={(e) => e.stopPropagation()}
         >
           <header className="flex items-center justify-between p-4 border-b border-light-border dark:border-dark-border">

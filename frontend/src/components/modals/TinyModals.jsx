@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from "react";
 import ModalCore from './ModalCore';
 
 // 📹 CCTV
@@ -22,7 +22,7 @@ export const SettingsModal = ({ onClose }) => (
 // </> 코드 보기
 export const CodeViewModal = ({ onClose, code }) => (
   <ModalCore title="</> 코드 보기" onClose={onClose}>
-    <textarea className="w-full h-64 font-mono" readOnly value={code} />
+    <textarea className="w-full h-64 font-mono p-8" readOnly value={code} />
   </ModalCore>
 );
 
@@ -40,10 +40,43 @@ export const AiAssistantModal = ({ onClose, status }) => (
   </ModalCore>
 );
 
-// ✨ AI 블록 생성
-export const AiBlockGeneratorModal = ({ onClose, onGenerate, isLoading }) => (
-  <ModalCore title="✨ AI 블록 생성" onClose={onClose}>
-    <textarea className="w-full h-24" placeholder="자동화 규칙을 입력하세요..." />
-    <button className="btn-primary w-full mt-2" disabled={isLoading}>생성하기</button>
-  </ModalCore>
-);
+
+export const AiBlockGeneratorModal = ({ onClose, onGenerate, isLoading, hint }) => {
+  const [prompt, setPrompt] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!prompt || isLoading) return;
+    onGenerate(prompt);
+  };
+
+  return (
+    <ModalCore title="✨ AI 힌트 생성" onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <textarea
+          className="w-full h-24 text-black p-4"
+          placeholder="자동화 규칙을 입력하세요..."
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          disabled={isLoading}
+        />
+        <button
+          type="submit"
+          className="btn-primary w-full mt-2"
+          disabled={isLoading || !prompt}
+        >
+          {isLoading ? "🧠 생성 중..." : "생성하기"}
+        </button>
+      </form>
+
+      {hint && (
+        <p className="mt-4 text-sm text-gray-700 dark:text-gray-300">
+          💡 <strong>AI 힌트:</strong> {hint}
+        </p>
+      )}
+
+    </ModalCore>
+  );
+};
+
+

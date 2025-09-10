@@ -114,7 +114,7 @@ const AdminModal = ({ onClose, db, showAlert }) => {
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-light-panel dark:bg-dark-panel rounded-xl shadow-2xl w-full max-w-5xl h-[80vh] flex flex-col animate-fadeInUp"
+      <div className="bg-gray-900 rounded-xl shadow-2xl w-full max-w-5xl h-[80vh] flex flex-col animate-fadeInUp"
         onClick={(e) => e.stopPropagation()}>
         
         {/* Header */}
