@@ -4,7 +4,11 @@ import { UserProfile, DeviceStatus, WeatherData, UserSettings, EventLog, Mission
 import { CROPS, getXpForNextLevel, XP_PER_CHECKIN, XP_PER_MISSION, DEFAULT_PROFILE, COINS_PER_MISSION, COINS_PER_CHECKIN, STORE_ITEMS, PHYSICAL_STORE_ITEMS, ADMIN_UIDS, WMO_CODES, BUTTERHEAD_COURSE } from './constants';
 import { SunIcon, MoonIcon, CodeIcon, SparklesIcon } from './components/Icons';
 
-import { auth, db, isFirebaseConfigured } from './services/firebaseService';
+import { auth, signInWithGoogle, logout, db, isFirebaseConfigured } 
+  from "./services/firebaseService";
+import { onAuthStateChanged } from "firebase/auth";
+import { ref, set, onValue, off} from "firebase/database";
+
 import { getAiAssistantResponse, generateBlocksFromPrompt } from './services/geminiService';
 
 import { checkMission, findMissionById, executeMission } from './utils/missionChecker';
@@ -28,7 +32,7 @@ import OtaCard from './components/OtaCard';
 import UserMenu from './components/dashboards/UserMenu';
 import UserProfileCard from './components/dashboards/UserProfileCard';
 
-
+import './App.css'
 
 const TUTORIAL_STEPS = [
   { selector: 'body', title: '🌱 팜코딩에 오신 것을 환영합니다!', content: 'AI와 블록코딩으로 스마트팜을 제어하는 방법을 안내합니다.', position: 'center' },
@@ -42,12 +46,15 @@ const TUTORIAL_STEPS = [
 
 const App = () => {
   const [theme, setTheme] = useState('dark');
+
   const [activeModal, setActiveModal] = useState(null);
+
   const [alert, setAlert] = useState({ message: '', type: 'info', show: false });
+
   const [user, setUser] = useState(null);
-  const [isGuestMode, setIsGuestMode] = useState(false);
-  const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+
   const [latestStatus, setLatestStatus] = useState({
     temperature: 24.5,
     humidity: 65,
@@ -91,8 +98,16 @@ const App = () => {
     fan_status: 'OFF',
     flap_status: 'CLOSE',
   });
-  
-  // --- Helper Functions ---
+
+  // firebase google auth
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setIsAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
   const addEventLog = useCallback((message, icon) => {
     const newLog = {
       id: crypto.randomUUID(),      // 고유 식별자는 UUID로
@@ -121,30 +136,50 @@ const App = () => {
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-
-  const handleLogin = () => {
-    console.log("Google 로그인 실행");
-    // Firebase Auth 로직 연결
-  };
-
   const handleGuestMode = () => {
     console.log("게스트 모드 실행");
-    setIsGuestMode(true);
   };
-
   const handleCommand = (cmd) => {
     addEventLog(`명령 실행: ${cmd}`, "⚙️");
   
     setLatestStatus((prev) => {
       const newStatus = { ...prev };
-      if (cmd === "led_on") newStatus.led_status = "ON";
-      if (cmd === "led_off") newStatus.led_status = "OFF";
-
+  
+      switch (cmd) {
+        case "led_on":
+          newStatus.led_status = "ON";
+          break;
+        case "led_off":
+          newStatus.led_status = "OFF";
+          break;
+        case "pump_on":
+          newStatus.pump_status = "ON";
+          break;
+        case "pump_off":
+          newStatus.pump_status = "OFF";
+          break;
+        case "fan_on":
+          newStatus.fan_status = "ON";
+          break;
+        case "fan_off":
+          newStatus.fan_status = "OFF";
+          break;
+        case "flap_open":
+          newStatus.flap_status = "OPEN";
+          break;
+        case "flap_close":
+          newStatus.flap_status = "CLOSE";
+          break;
+        default:
+          console.warn("⚠️ Unknown command:", cmd);
+      }
+  
+      // mock 상태도 동기화
       mockStatusRef.current = { ...mockStatusRef.current, ...newStatus };
-
       return newStatus;
     });
   };
+  
   
   
 
@@ -175,13 +210,13 @@ const App = () => {
         };
 
         if (user && db) {
-            db.ref(`users/${user.uid}/profile`).set(newProfile);
+          set(ref(db, `users/${user.uid}/profile`), newProfile);
         } else if (isGuestMode) {
             localStorage.setItem('farmcoding_profile_react', JSON.stringify(newProfile));
         }
         return newProfile;
     });
-}, [user, isGuestMode]);
+}, [user]);
 
 const gainXp = useCallback((amount, type) => {
   if (!userProfile) return;
@@ -295,19 +330,102 @@ const handleGenerate = async (prompt) => {
 };
 
 
+const runBlocklyCode = async () => {
+  if (!blocklyEditorRef.current || !userProfile) return;
+  const code = blocklyEditorRef.current.getJsCode();
+  addEventLog("블록코드 실행 시작", "🤖");
+
+  try {
+    const currentStatusForEval = { ...latestStatus };
+
+    const getSensorValue = (key) => currentStatusForEval[key] ?? 0;
+    const getSettingValue = (key) => userSettings[key];
+    const addLog = (message) =>
+      addEventLog(typeof message === "string" ? message : JSON.stringify(message), "💬");
+    const getCurrentHour = () => currentTime.getHours();
+    const getWeatherData = (type) => weatherData[type] ?? 0;
+
+    const applyCooldown = async (device, seconds) => {
+      const cooldownEndTime = Date.now() + seconds * 1000;
+      cooldowns.current.set(device, cooldownEndTime);
+      addLog(`${device}에 ${seconds}초 쿨다운 적용`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+
+    // === 실제 코드 실행 ===
+    const asyncFunc = new Function(
+      "uploadCodeToFirebase",
+      "getSensorValue",
+      "getSettingValue",
+      "addLog",
+      "getCurrentHour",
+      "getWeatherData",
+      "applyCooldown",
+      `return (async () => { ${code} })();`
+    );
+    
+
+    await asyncFunc(
+      handleCommand,
+      getSensorValue,
+      getSettingValue,
+      addLog,
+      getCurrentHour,
+      getWeatherData,
+      applyCooldown
+    );
+
+
+    // === ✅ 여기에서 로그 찍기 ===
+    console.log("🔍 Generated Blockly code:", code);
+    console.log("🔍 Active mission:", activeMission);
+
+    // === 블록코딩 미션 판정 ===
+    if (activeMission && activeMission.type === "blockly") {
+      const success = checkMission(
+        activeMission,
+        latestStatus,
+        eventLogs,
+        userProfile,
+        code // blocklyCode 전달
+      );
+
+      if (success) {
+        updateUserProfile({
+          clearedMissions: [...userProfile.clearedMissions, activeMission.id],
+        });
+        showAlert(`🎉 성공: ${activeMission.title}`, "success");
+        addEventLog(`도전과제 성공: ${activeMission.title}`, "🏆");
+        gainXp(XP_PER_MISSION, "mission");
+      } else {
+        showAlert(`⚠️ 실패: ${activeMission.title}`, "danger");
+        addEventLog(`도전과제 실패: ${activeMission.title}`, "⚠️");
+      }
+    }
+
+    showAlert("블록코드 실행 완료!", "success");
+    addEventLog("블록코드 실행 완료", "✅");
+  } catch (e) {
+    console.error("Blockly code execution error:", e);
+    showAlert(`코드 실행 오류: ${e.message}`, "danger");
+    addEventLog("블록코드 실행 오류", "❌");
+  }
+};
+
+
+
 
     // Firebase/Mock Status Listener
     useEffect(() => {
-      if (isFirebaseConfigured && user && !isGuestMode && db) {
-          const statusRef = db.ref('smartfarm/status');
-          const callback = (snapshot) => {
-              const data = snapshot.val() || {};
-              setLatestStatus(data);
-          };
-          statusRef.on('value', callback);
-          return () => statusRef.off('value', callback);
+      if (isFirebaseConfigured && user && db) {
+        const statusRef = ref(db, 'smartfarm/status');
+        const callback = (snapshot) => {
+          const data = snapshot.val() || {};
+          setLatestStatus(data);
+        };
+        onValue(statusRef, callback); // 구독 시작
+        return () => off(statusRef, 'value', callback); // 구독 해제
       } else {
-          // --- MOCK MODE or GUEST MODE ---
           setLatestStatus(mockStatusRef.current);
           const intervalId = setInterval(() => {
               const now = Date.now();
@@ -345,7 +463,7 @@ const handleGenerate = async (prompt) => {
           }, 2000);
           return () => clearInterval(intervalId);
       }
-  }, [user, isGuestMode]);
+  }, [user]);
   
   // Update Chart & Check Conditions on New Status
   useEffect(() => {
@@ -420,16 +538,26 @@ useEffect(() => {
     return () => clearInterval(timerId);
 }, []);
 
-  if (isAuthLoading) return <LoadingScreen />;
-  if (!user && !isGuestMode) {
-    return <LoginScreen onLogin={handleLogin} onGuestMode={handleGuestMode} isFirebaseConfigured={isFirebaseConfigured} />;
-  }
-
   return (
     <div className="min-h-screen transition-colors duration-300 bg-gray-900 pb-8">
-      {isTutorialActive && (
-        <Tutorial steps={TUTORIAL_STEPS} currentStepIndex={tutorialStep} onNext={() => setTutorialStep(s => s + 1)} onPrev={() => setTutorialStep(s => s - 1)} onClose={() => setIsTutorialActive(false)} />
-      )}
+      {isAuthLoading ? (
+        <LoadingScreen />
+      ) : !user ? (
+        <LoginScreen
+          onLogin={signInWithGoogle}
+          isFirebaseConfigured={isFirebaseConfigured}
+        />
+      ) : (
+        <>
+          {isTutorialActive && (
+            <Tutorial
+              steps={TUTORIAL_STEPS}
+              currentStepIndex={tutorialStep}
+              onNext={() => setTutorialStep(s => s + 1)}
+              onPrev={() => setTutorialStep(s => s - 1)}
+              onClose={() => setIsTutorialActive(false)}
+            />
+          )}
       <header className="bg-gradient-to-r from-blue-500 to-green-400 text-white p-6 text-center shadow-md relative">
         <div className="absolute top-4 right-4 flex items-center gap-4">
           {user && <UserMenu user={user} onLogout={() => {}} isAdmin={isAdmin} />}
@@ -452,7 +580,7 @@ useEffect(() => {
                 <p className="text-white">블록 코딩</p>
                 <button
                 id="run-code-button"
-                onClick={handleStartMission}
+                onClick={runBlocklyCode}
                 className="col-span-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-green-400 text-white font-semibold text-base transition ml-4"
               >
                 코드 실행
@@ -484,7 +612,7 @@ useEffect(() => {
 
             </div>
             <div className="flex-grow">
-              <BlocklyWorkspace onCodeChange={setBlocklyCode} />
+              <BlocklyWorkspace ref={blocklyEditorRef} onCodeChange={setBlocklyCode} />
             </div>
           </div>
         </div>
@@ -501,7 +629,7 @@ useEffect(() => {
             eventLogs={eventLogs}
             isAdmin={isAdmin}
           />
-          <div className="bg-white dark:bg-gray-800 shadow-md rounded-2xl p-6 w-full max-w-md">
+          <div className="bg-gray-800 shadow-md rounded-2xl p-6 w-full max-w-md">
             <SensorChart data={chartData} />
           </div>
           {isOtaMenuVisible && (
@@ -539,6 +667,8 @@ useEffect(() => {
 
       {activeModal === 'store' && userProfile && <StoreModal onClose={() => setActiveModal(null)} profile={userProfile} onPurchaseCourse={handlePurchaseCourse} />}
       {activeModal === 'admin' && isAdmin && <AdminModal onClose={() => setActiveModal(null)} db={db} showAlert={() => {}} />}
+      </>
+      )}
     </div>
   );
 };

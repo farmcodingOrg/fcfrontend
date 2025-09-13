@@ -23,7 +23,7 @@ const ControlPanel = ({
   return (
     <div
       id="control-panel-card"
-      className="bg-white dark:bg-gray-800 rounded-2xl max-w-md shadow-md p-4"
+      className="bg-gray-800 rounded-2xl max-w-md shadow-md p-4"
     >
       {/* 헤더 */}
       <div className="flex justify-between items-center mb-4">

@@ -5,8 +5,24 @@ import "blockly/blocks";
 import { javascriptGenerator } from "blockly/javascript";
 import * as ko from "blockly/msg/ko";   // ⭐ default 아님! named export 전체 import
 
-// 한국어 메시지 등록
-Blockly.setLocale(ko);
+
+
+const DarkTheme = Blockly.Theme.defineTheme("darkTheme", {
+  base: Blockly.Themes.Zelos, // Zelos 기반으로 유지
+  componentStyles: {
+    workspaceBackgroundColour: "#1f2937", // bg-gray-800
+    toolboxBackgroundColour: "#374151",   // 더 어두운 톤 (bg-gray-900)
+    toolboxForegroundColour: "#f9fafb",   // 글씨 흰색
+    flyoutBackgroundColour: "#1f2937",
+    flyoutForegroundColour: "#f9fafb",
+    flyoutOpacity: 1,
+    scrollbarColour: "#4b5563",           // 회색 스크롤바
+    insertionMarkerColour: "#60a5fa",     // 파란색 포커스
+    insertionMarkerOpacity: 0.7,
+    cursorColour: "#f59e0b",              // 주황색 커서
+    markerColour: "#10b981",              // 초록색 마커
+  },
+});
 
 
 /* ========= 커스텀 블록 정의 ========= */
@@ -98,35 +114,111 @@ const defineCustomBlocks = () => {
   ]);
 
   // ===== JS Generator 등록 =====
-  javascriptGenerator.forBlock["controls_pump"] = (block) => {
-    const state = block.getFieldValue("STATE").toLowerCase();
-    return `// 펌프 ${state}\n`;
-  };
+  /* ========= JS Generator 등록 ========= */
 
-  javascriptGenerator.forBlock["controls_led"] = (block) => {
-    const state = block.getFieldValue("STATE").toLowerCase();
-    return `// LED ${state}\n`;
-  };
+// --- LED 제어 ---
+javascriptGenerator.forBlock["controls_led"] = (block) => {
+  const state = block.getFieldValue("STATE");
+  if (state === "ON") {
+    return `await uploadCodeToFirebase("led_on");\n`;
+  } else {
+    return `await uploadCodeToFirebase("led_off");\n`;
+  }
+};
 
-  javascriptGenerator.forBlock["controls_fan"] = (block) => {
-    const state = block.getFieldValue("STATE").toLowerCase();
-    return `// 환풍기 ${state}\n`;
-  };
+// --- 펌프 제어 ---
+javascriptGenerator.forBlock["controls_pump"] = (block) => {
+  const state = block.getFieldValue("STATE");
+  if (state === "ON") {
+    return `await uploadCodeToFirebase("pump_on");\n`;
+  } else {
+    return `await uploadCodeToFirebase("pump_off");\n`;
+  }
+};
 
-  javascriptGenerator.forBlock["controls_flap"] = (block) => {
-    const state = block.getFieldValue("STATE").toLowerCase();
-    return `// 환기창 ${state}\n`;
-  };
+// --- 환풍기 제어 ---
+javascriptGenerator.forBlock["controls_fan"] = (block) => {
+  const state = block.getFieldValue("STATE");
+  if (state === "ON") {
+    return `await uploadCodeToFirebase("fan_on");\n`;
+  } else {
+    return `await uploadCodeToFirebase("fan_off");\n`;
+  }
+};
 
-  javascriptGenerator.forBlock["wait_seconds"] = (block) => {
-    const seconds =
-      javascriptGenerator.valueToCode(
-        block,
-        "SECONDS",
-        javascriptGenerator.ORDER_ATOMIC
-      ) || 0;
-    return `// ${seconds}초 대기\n`;
-  };
+// --- 환기창 제어 ---
+javascriptGenerator.forBlock["controls_flap"] = (block) => {
+  const state = block.getFieldValue("STATE");
+  if (state === "OPEN") {
+    return `await uploadCodeToFirebase("flap_open");\n`;
+  } else {
+    return `await uploadCodeToFirebase("flap_close");\n`;
+  }
+};
+
+// --- 초 기다리기 ---
+javascriptGenerator.forBlock["wait_seconds"] = (block) => {
+  const seconds =
+    javascriptGenerator.valueToCode(
+      block,
+      "SECONDS",
+      javascriptGenerator.ORDER_ATOMIC
+    ) || 0;
+
+  return `await new Promise(resolve => setTimeout(resolve, ${seconds} * 1000));\n`;
+};
+
+
+// --- 반복문 ---
+javascriptGenerator.forBlock["controls_repeat_ext"] = (block) => {
+  const repeats =
+    javascriptGenerator.valueToCode(block, "TIMES", javascriptGenerator.ORDER_ASSIGNMENT) ||
+    block.getFieldValue("TIMES") ||
+    0;
+  const branch = javascriptGenerator.statementToCode(block, "DO");
+  return `for (let i = 0; i < ${repeats}; i++) {\n${branch}}\n`;
+};
+
+// --- while/until ---
+javascriptGenerator.forBlock["controls_whileUntil"] = (block) => {
+  const until = block.getFieldValue("MODE") === "UNTIL";
+  const condition =
+    javascriptGenerator.valueToCode(block, "BOOL", javascriptGenerator.ORDER_NONE) || "false";
+  const branch = javascriptGenerator.statementToCode(block, "DO");
+  return `while (${until ? "!" : ""}(${condition})) {\n${branch}}\n`;
+};
+
+// --- if 조건 ---
+javascriptGenerator.forBlock["controls_if"] = (block) => {
+  let n = 0;
+  let code = "";
+  do {
+    const condition =
+      javascriptGenerator.valueToCode(block, "IF" + n, javascriptGenerator.ORDER_NONE) || "false";
+    const branch = javascriptGenerator.statementToCode(block, "DO" + n);
+    code += (n === 0 ? "if" : "else if") + ` (${condition}) {\n${branch}}\n`;
+    n++;
+  } while (block.getInput("IF" + n));
+
+  if (block.getInput("ELSE")) {
+    const branch = javascriptGenerator.statementToCode(block, "ELSE");
+    code += `else {\n${branch}}\n`;
+  }
+  return code;
+};
+
+// --- 숫자 ---
+javascriptGenerator.forBlock["math_number"] = (block) => {
+  const num = parseFloat(block.getFieldValue("NUM"));
+  return [num, javascriptGenerator.ORDER_ATOMIC];
+};
+
+// --- 논리 값 (true/false) ---
+javascriptGenerator.forBlock["logic_boolean"] = (block) => {
+  const val = block.getFieldValue("BOOL") === "TRUE";
+  return [val, javascriptGenerator.ORDER_ATOMIC];
+};
+
 };
 
 /* ========= 툴박스 XML ========= */
@@ -174,16 +266,57 @@ const BlocklyWorkspace = forwardRef(({ onCodeChange }, ref) => {
 
   useEffect(() => {
     if (!blocklyDiv.current) return;
+  
+    // 한국어 메시지 등록
+    Blockly.setLocale(ko);
+  
+    // // 🚨 inject 하기 전에 덮어써야 함
+    // Blockly.Flyout.prototype.clickBlock_ = function(block, e) {
+    //   // 클릭 시 아무것도 하지 않음 (복사 전용 모드)
+    //   return;
+    // };
 
+   
+
+  
     defineCustomBlocks();
-
+  
     workspace.current = Blockly.inject(blocklyDiv.current, {
       toolbox: toolboxXml,
       scrollbars: true,
       trashcan: true,
       renderer: "zelos",
-      theme: Blockly.Themes.Zelos,
+      theme: DarkTheme,
+      scrollbars: false,
     });
+  
+    setTimeout(() => {
+      const toolbox = workspace.current.getToolbox?.();
+      if (toolbox) {
+        const items = toolbox.getToolboxItems();
+        if (items.length > 0) {
+          // 항상 첫 번째 카테고리(🌱 팜 제어)를 선택
+          toolbox.setSelectedItem(items[0]);
+        }
+      }
+    }, 0);
+    
+    const toolbox = workspace.current.getToolbox();
+    if (toolbox) {
+      const flyout = toolbox.getFlyout();
+      if (flyout) {
+        // 자동 닫힘 막기
+        flyout.setAutoClose(false);
+
+        // 스크롤 동작 무력화 (블록 고정)
+        flyout.scrollTo = function(y) {
+          return; // 기본 translateY 이동 막음
+        };
+      }
+    }
+
+    
+
 
     const handleChange = () => {
       if (workspace.current) {
@@ -191,13 +324,14 @@ const BlocklyWorkspace = forwardRef(({ onCodeChange }, ref) => {
         onCodeChange(code);
       }
     };
-
+  
     workspace.current.addChangeListener(handleChange);
-
+  
     return () => {
       workspace.current && workspace.current.dispose();
     };
   }, [onCodeChange]);
+  
 
   useImperativeHandle(ref, () => ({
     getJsCode: () =>

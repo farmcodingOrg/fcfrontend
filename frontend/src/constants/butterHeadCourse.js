@@ -61,10 +61,8 @@ export const BUTTERHEAD_COURSE = [
           {
             id: 201,
             title: "고온 대처(팬 자동)",
-            type: "status",
-            checkTarget: "fan_status",
-            expected: ["ON"],
-            condition: { key: "temperature", operator: ">", value: 28 },
+            type: "blockly",
+            expected: ["if", "temperature", "fan_on"],
             nextMissionId: 202,
             startTime: null,
           },
