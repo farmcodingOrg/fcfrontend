@@ -162,10 +162,10 @@ export const checkMission = (
       .filter((l) => l.ts >= mission.startTime)
       .sort((a, b) => a.ts - b.ts);
 
-    console.log(
-      `📝 Mission ${mission.id} logs after ${mission.startTime}:`,
-      filteredLogs.map((l) => ({ msg: l.message, ts: l.ts }))
-    );
+    // console.log(
+    //   `📝 Mission ${mission.id} logs after ${mission.startTime}:`,
+    //   filteredLogs.map((l) => ({ msg: l.message, ts: l.ts }))
+    // );
   }
 
   switch (mission.type) {
