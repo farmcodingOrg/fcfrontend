@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { CROPS, STORE_ITEMS, PHYSICAL_STORE_ITEMS } from "../../constants";
 import { CoinIcon, WonIcon } from "../Icons"; // 경로는 프로젝트에 맞게 수정하세요
 
-const StoreModal = ({ onClose, profile, onPurchase, onPurchaseCourse }) => {
+const StoreModal = ({ onClose, profile, onPurchaseCourse }) => {
   const [activeTab, setActiveTab] = useState("course");
 
   return (
@@ -112,7 +112,7 @@ const StoreModal = ({ onClose, profile, onPurchase, onPurchaseCourse }) => {
                           </span>
                         </div>
                         <button
-                          onClick={() => onPurchaseCourse(crop.id)}
+                          onClick={() => {onPurchaseCourse(crop.id); onClose()}}
                           disabled={!canPurchase}
                           className="px-3 py-2 rounded-md font-semibold w-full bg-blue-500 text-white hover:bg-blue-600 transition disabled:opacity-50"
                         >

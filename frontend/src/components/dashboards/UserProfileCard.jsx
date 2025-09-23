@@ -4,8 +4,10 @@ import { CROPS, getXpForNextLevel } from '../../constants';
 
 const UserProfileCard = ({ user, profile }) => {
   const currentCrop = CROPS.find(c => c.id === profile.currentCrop);
-  const xpForNextLevel = getXpForNextLevel(profile.level);
-  const xpProgress = (profile.xp / xpForNextLevel) * 100;
+
+  const level = profile.level ?? 1;
+  const xpForNextLevel = getXpForNextLevel(level) || 1;
+  const xpProgress = Math.min((profile.xp / xpForNextLevel) * 100, 100);
 
   return (
     <div className="bg-white dark:bg-gray-800 shadow-md rounded-2xl p-6 w-full max-w-md">
@@ -13,9 +15,10 @@ const UserProfileCard = ({ user, profile }) => {
       <div className="flex items-center gap-4 mb-6">
         {user?.photoURL && (
           <img
-            src={user.photoURL}
+            src={user?.photoURL}
             alt="User"
             className="w-14 h-14 rounded-full object-cover shadow-sm"
+            loading="lazy"
           />
         )}
         <div>
@@ -32,23 +35,23 @@ const UserProfileCard = ({ user, profile }) => {
           <span className="flex items-center gap-2">
             <AwardIcon className="w-5 h-5 text-yellow-500" /> 레벨
           </span>
-          <span className="font-medium">{profile.level}</span>
+          <span className="font-medium">{level}</span>
         </div>
 
         <div className="flex justify-between items-center">
           <span className="flex items-center gap-2">
             <CoinIcon className="w-5 h-5 text-amber-500" /> 코인
           </span>
-          <span className="font-medium">{profile.coins}</span>
+          <span className="font-medium">{profile.coins ?? 0}</span>
         </div>
 
         <div>
           <span className="text-sm font-medium">
-            XP {profile.xp}/{xpForNextLevel}
+            XP {profile.xp ?? 0}/{xpForNextLevel}
           </span>
           <div className="w-full bg-gray-200 dark:bg-gray-700 h-2 rounded-full mt-1">
             <div
-              className="bg-primary h-2 rounded-full transition-all duration-300"
+              className="bg-green-500 h-2 rounded-full transition-all duration-300"
               style={{ width: `${xpProgress}%` }}
             ></div>
           </div>

@@ -7,7 +7,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyD8naqqpZWX2Xoa3MusCygJduBQEhYU1AE",
   authDomain: "farmcoding-454a1.firebaseapp.com",
   projectId: "farmcoding-454a1",
-  storageBucket: "farmcoding-454a1.firebasestorage.app",
+  storageBucket: "farmcoding-454a1.firebasestorage.appspot.com",
   messagingSenderId: "697705324877",
   appId: "1:697705324877:web:86b1988aef582993b0d704",
   measurementId: "G-5747HB5BMN"

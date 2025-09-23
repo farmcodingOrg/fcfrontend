@@ -2,8 +2,6 @@ import React from "react";
 import {
   HelpCircleIcon,
   SettingsIcon,
-  BrainCircuitIcon,
-  CoinIcon,
   ShieldCheckIcon,
 } from "./Icons";
 
@@ -15,7 +13,6 @@ const ControlPanel = ({
   latestStatus,
   eventLogs,
   isAdmin,
-  activeMission,
 }) => {
   const pumpOn = latestStatus?.pump_status === "ON";
   const ledOn = latestStatus?.led_status === "ON";
@@ -47,26 +44,24 @@ const ControlPanel = ({
 
       {/* 버튼 영역 */}
       <div className="grid grid-cols-2 gap-3">
-        {/* <button
-          onClick={() => onOpenModal("ai")}
-          className="col-span-2 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-green-400 text-white font-semibold transition"
-        >
-          <BrainCircuitIcon className="w-5 h-5" /> AI 농부
-        </button> */}
+        {/* 도전과제 버튼 */}
         <button
           id="missions-button"
           onClick={() => onOpenModal("mission")}
           className="col-span-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-green-400 text-white font-semibold transition"
         >
-          🏆도전과제🏆
+          🏆 도전과제 🏆
         </button>
+
+        {/* 상점 버튼 */}
         <button
           onClick={() => onOpenModal("store")}
           className="col-span-2 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-green-400 text-white font-semibold transition"
         >
-          🛍️ 상점 🛍️ 
+          🛍️ 상점 🛍️
         </button>
         
+        {/* 펌프 제어 */}
         <button
           onClick={() => onCommand(pumpOn ? "pump_off" : "pump_on")}
           className={`px-4 py-2 rounded-lg font-semibold transition ${
@@ -77,6 +72,8 @@ const ControlPanel = ({
         >
           {pumpOn ? "🛑 펌프 끄기" : "💧 펌프 켜기"}
         </button>
+
+        {/* LED 제어 */}
         <button
           onClick={() => onCommand(ledOn ? "led_off" : "led_on")}
           className={`px-4 py-2 rounded-lg font-semibold transition ${
@@ -87,6 +84,8 @@ const ControlPanel = ({
         >
           {ledOn ? "🔌 LED 끄기" : "💡 LED 켜기"}
         </button>
+
+        {/* 관리자 패널 */}
         {isAdmin && (
           <button
             onClick={() => onOpenModal("admin")}
@@ -95,6 +94,8 @@ const ControlPanel = ({
             <ShieldCheckIcon className="w-5 h-5" /> 관리자 패널
           </button>
         )}
+
+        {/* CCTV 보기 */}
         <button
           onClick={() => onOpenModal("cctv")}
           className="col-span-2 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 font-semibold transition"

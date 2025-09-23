@@ -9,26 +9,24 @@ const checkBlockly = (blocklyCode, expected) => {
 };
 
 // ======================
-// Timestamp normalize 유틸
+// Timestamp normalize 유틸 (안전하게)
 // ======================
-const normalizeTs = (ts) =>
-  typeof ts === "string" ? new Date(ts).getTime() : ts;
+const normalizeTs = (ts) => {
+  if (!ts) return 0;
+  return typeof ts === "string" ? new Date(ts).getTime() : ts;
+};
 
 // ======================
 // 액션 로그 매칭 (status용)
-// 필요 시 pump/fan 등도 추가하세요.
 // ======================
 const statusActionMatchers = {
   led_status: {
-    ON: (m) => m.includes("LED 켜기 실행") || m.includes("명령 실행: led_on"),
-    OFF: (m) =>
-      m.includes("LED 끄기 실행") ||
-      m.includes("5초 대기 후 LED 끔") ||
-      m.includes("명령 실행: led_off"),
+    ON: (msg) => msg.includes("명령 실행: led_on"),
+    OFF: (msg) => msg.includes("명령 실행: led_off"),
   },
   pump_status: {
-    ON: (m) => m.includes("펌프 켜기 실행") || m.includes("명령 실행: pump_on"),
-    OFF: (m) => m.includes("펌프 끄기 실행") || m.includes("명령 실행: pump_off"),
+    ON: (msg) => msg.includes("명령 실행: pump_on"),
+    OFF: (msg) => msg.includes("명령 실행: pump_off"),
   },
 };
 
@@ -36,43 +34,34 @@ const statusActionMatchers = {
 // 커스텀 미션 로직 모음
 // ======================
 const customChecks = {
-  led_sequence: (_status, _profile, logs) => {
+  // LED ON 후 5초 이상 경과 후 OFF 로그 확인
+  led_sequence: (_status, _profile, logs, _blockly, _courses, mission) => {
     if (!logs || logs.length === 0) return false;
 
-    const isOnMsg = (m) =>
-      m.includes("LED 켜기 실행") || m.includes("명령 실행: led_on");
-    const isOffMsg = (m) =>
-      m.includes("LED 끄기 실행") ||
-      m.includes("5초 대기 후 LED 끔") ||
-      m.includes("명령 실행: led_off");
+    const isOnMsg = (m) => m.includes("명령 실행: led_on");
+    const isOffMsg = (m) => m.includes("명령 실행: led_off");
 
-    // 오래된 → 최신 순으로 정렬
-    const ordered = [...logs].sort(
-      (a, b) => normalizeTs(a.timestamp) - normalizeTs(b.timestamp)
-    );
+    // ✅ 미션 시작 이후 로그만 사용
+    const ordered = logs
+      .filter((l) => l.timestamp > (mission?.startTime || 0))
+      .sort((a, b) => normalizeTs(a.timestamp) - normalizeTs(b.timestamp));
 
-    // 모든 ON → OFF 페어 검사
     for (let i = 0; i < ordered.length; i++) {
       if (isOnMsg(ordered[i].message)) {
         const onTime = normalizeTs(ordered[i].timestamp);
-
-        // 해당 ON 이후의 OFF 찾기
         const offLog = ordered.slice(i + 1).find((l) => isOffMsg(l.message));
         if (offLog) {
           const offTime = normalizeTs(offLog.timestamp);
-          const diff = offTime - onTime;
-          console.log("LED check pair:", { onTime, offTime, diff });
-
-          if (diff >= 5000) {
-            return true; // ✅ 하나라도 조건 만족하면 성공
+          if (offTime - onTime >= 5000) {
+            return true;
           }
         }
       }
     }
-
-    return false; // 어떤 페어도 조건 만족 못함
+    return false;
   },
 
+  // 환경 최적 조건
   optimal_environment: (status) => {
     return (
       status.temperature >= 20 &&
@@ -84,18 +73,19 @@ const customChecks = {
     );
   },
 
-  all_missions_cleared: (_, profile) => {
-    const allMissions = BUTTERHEAD_COURSE.flatMap((course) =>
-      course.weeks.flatMap((week) => week.missions.map((m) => m.id))
+  // 모든 미션 클리어 확인 (DB 기준)
+  all_missions_cleared: (_, __, ___, ____, courses) => {
+    if (!courses?.butterhead?.weeks) return false;
+    return Object.values(courses.butterhead.weeks).every((week) =>
+      Object.values(week.missions).every((m) => m.status === "cleared")
     );
-    return allMissions.every((id) => profile.clearedMissions.includes(id));
   },
 };
 
 // ======================
-// 미션 실행 함수 (실행만 담당)
+// 미션 실행 함수
 // ======================
-export const executeMission = (mission, setStatus, addLog, setActiveMission) => {
+export const executeMission = async (mission, setStatus, addLog, setActiveMission) => {
   if (!mission) return;
 
   if (!mission.startTime) {
@@ -105,35 +95,22 @@ export const executeMission = (mission, setStatus, addLog, setActiveMission) => 
 
   switch (mission.id) {
     case 101: // LED 켜기
-      setStatus((prev) => {
-        const updated = { ...prev, led_status: "ON" };
-        return updated;
-      });
-      addLog("LED 켜기 실행", "💡");
+      setStatus((prev) => ({ ...prev, led_status: "ON" }));
+      addLog("명령 실행: led_on", "💡");
       break;
 
     case 102: // LED 끄기
-      setStatus((prev) => {
-        const updated = { ...prev, led_status: "OFF" };
-        return updated;
-      });
-      addLog("LED 끄기 실행", "🔌");
+      setStatus((prev) => ({ ...prev, led_status: "OFF" }));
+      addLog("명령 실행: led_off", "🔌");
       break;
 
-    case 103: // 순차 제어
-      setStatus((prev) => {
-        const updated = { ...prev, led_status: "ON" };
-        return updated;
-      });
-      addLog("LED 켜기 실행", "💡");
+    case 103: // 순차 제어 (켜고 5초 뒤 끔)
+      setStatus((prev) => ({ ...prev, led_status: "ON" }));
+      addLog("명령 실행: led_on", "💡");
 
-      setTimeout(() => {
-        setStatus((prev) => {
-          const updated = { ...prev, led_status: "OFF" };
-          return updated;
-        });
-        addLog("5초 대기 후 LED 끔", "⏱️");
-      }, 5000);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      setStatus((prev) => ({ ...prev, led_status: "OFF" }));
+      addLog("명령 실행: led_off", "⏱️");
       break;
 
     default:
@@ -142,92 +119,44 @@ export const executeMission = (mission, setStatus, addLog, setActiveMission) => 
 };
 
 // ======================
-// 미션 판정 함수 (expected 배열 기반)
+// 미션 판정 함수
 // ======================
-export const checkMission = (
-  mission,
-  status,
-  logs,
-  profile,
-  blocklyCode,
-  userPrompt // askAI 검증 시 필요
-) => {
-  if (!mission || !Array.isArray(mission.expected)) return false;
+export function checkMission(mission, status, logs, profile, blocklyCode, courses) {
+  if (!mission) return false;
 
-  // 기본 필터: startTime 이후 로그만
-  let filteredLogs = logs;
-  if (mission.startTime) {
-    filteredLogs = logs
-      .map((l) => ({ ...l, ts: normalizeTs(l.timestamp) }))
-      .filter((l) => l.ts >= mission.startTime)
-      .sort((a, b) => a.ts - b.ts);
+  console.log("🔍 checkMission 호출:", mission.id, mission.type, mission.expected);
 
-    // console.log(
-    //   `📝 Mission ${mission.id} logs after ${mission.startTime}:`,
-    //   filteredLogs.map((l) => ({ msg: l.message, ts: l.ts }))
-    // );
+  // ✅ 미션 시작 직후(예: <1초)에는 판정 스킵 → 바로 클리어 방지
+  if (mission.startTime && Date.now() - mission.startTime < 1000) {
+    return false;
   }
 
   switch (mission.type) {
     case "status": {
-      const actualValue = status[mission.checkTarget];
-      const isStateOk = mission.expected.includes(actualValue);
+      const currentVal = status[mission.checkTarget];
+      const messages = logs
+        .filter((l) => l.timestamp > (mission.startTime || 0)) // ✅ 시작 이후 로그만
+        .map((l) => l.message);
 
-      let hasRelevantAction = true;
-      if (mission.startTime) {
-        const matchers = statusActionMatchers[mission.checkTarget];
-        if (matchers) {
-          hasRelevantAction = mission.expected.some((exp) =>
-            filteredLogs.some((l) => matchers[exp]?.(l.message))
-          );
-        } else {
-          hasRelevantAction = filteredLogs.length > 0;
-        }
-      }
-
-      return isStateOk && hasRelevantAction;
-    }
-
-    case "custom": {
       return mission.expected.some((exp) => {
-        const checker = customChecks[exp];
-        return checker ? checker(status, profile, filteredLogs) : false;
+        const matcher = statusActionMatchers[mission.checkTarget]?.[exp];
+        return currentVal === exp && matcher && messages.some(matcher);
       });
     }
 
-    case "blockly": {
+    case "blockly":
       return checkBlockly(blocklyCode, mission.expected);
-    }
 
-    case "askAI": {
-      if (!Array.isArray(mission.expected) || mission.expected.length === 0) return false;
-    
-      // normalize: 공백 제거 + 소문자 변환
-      const normalize = (s) => s.replace(/\s+/g, "").toLowerCase();
-    
-      const normalizedPrompt = userPrompt ? normalize(userPrompt) : "";
-      const normalizedExpected = mission.expected.map((k) => normalize(k));
-    
-      // 1) 프롬프트 직접 입력 검사
-      const promptOk = normalizedExpected.some((keyword) =>
-        normalizedPrompt.includes(keyword)
+    case "custom":
+      return mission.expected.some((rule) =>
+        customChecks[rule]?.(status, profile, logs, blocklyCode, courses, mission)
       );
-    
-      // 2) 로그 메시지 검사 (단, "도전과제 시작" 로그는 무시)
-      const logOk = filteredLogs.some((l) => {
-        if (l.message.startsWith("도전과제 시작")) return false;
-        const normalizedMsg = normalize(l.message);
-        return normalizedExpected.some((keyword) => normalizedMsg.includes(keyword));
-      });
-    
-      return promptOk || logOk;
-    }
-    
-    
-    
 
+    case "askAI":
+      return mission.expected.some((keyword) =>
+        (mission.lastPrompt || "").includes(keyword)
+      );
     default:
-      console.warn("⚠️ 알 수 없는 미션 타입:", mission.type);
       return false;
   }
-};
+}

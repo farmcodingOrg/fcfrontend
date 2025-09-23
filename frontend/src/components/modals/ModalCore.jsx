@@ -6,7 +6,7 @@ const ModalCore = ({ title, onClose, children, maxWidth = 'max-w-2xl' }) => (
       className={`bg-gray-900 rounded-xl shadow-2xl w-full ${maxWidth} max-h-[90vh] flex flex-col animate-fadeInUp`}
       onClick={(e) => e.stopPropagation()}
     >
-      <header className="flex items-center justify-between p-4 border-b border-light-border dark:border-dark-border">
+      <header className="flex items-center justify-between p-4">
         <h3 className="text-xl font-bold text-white/80">{title}</h3>
         <button
           onClick={onClose}

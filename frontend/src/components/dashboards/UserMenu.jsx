@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { LogoutIcon } from "../Icons";
+import { logout } from "../../services/firebaseService";
 
-export default function UserMenu({ user, onLogout }) {
+export default function UserMenu({ user }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -22,7 +23,7 @@ export default function UserMenu({ user, onLogout }) {
         <div className="absolute top-12 right-0 bg-white dark:bg-gray-800 shadow-lg rounded-lg p-2 w-48">
           <p className="font-semibold">{user.displayName}</p>
           <p className="text-xs text-gray-500">{user.email}</p>
-          <button onClick={onLogout} className="btn-secondary w-full mt-2 flex items-center gap-2">
+          <button onClick={logout} className="btn-secondary w-full mt-2 flex items-center gap-2">
             <LogoutIcon className="w-4 h-4" /> 로그아웃
           </button>
         </div>

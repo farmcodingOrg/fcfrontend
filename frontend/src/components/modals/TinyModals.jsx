@@ -47,7 +47,12 @@ export const AiBlockGeneratorModal = ({ onClose, onGenerate, isLoading, hint }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt || isLoading) return;
+  
+    // ✅ 사용자가 입력한 프롬프트 로그로 저장
+    // (App 쪽 logAndAlert에서 받아서 DB에도 넣어도 됨)
     onGenerate(prompt);
+  
+    setPrompt(""); // 제출 후 초기화
   };
 
   return (
