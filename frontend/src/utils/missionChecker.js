@@ -28,7 +28,16 @@ const statusActionMatchers = {
     ON: (msg) => msg.includes("명령 실행: pump_on"),
     OFF: (msg) => msg.includes("명령 실행: pump_off"),
   },
+  fan_status: {
+    ON: (msg) => msg.includes("명령 실행: fan_on"),
+    OFF: (msg) => msg.includes("명령 실행: fan_off"),
+  },
+  flap_status: {
+    OPEN: (msg) => msg.includes("명령 실행: flap_open"),
+    CLOSE: (msg) => msg.includes("명령 실행: flap_close"),
+  },
 };
+
 
 // ======================
 // 커스텀 미션 로직 모음
@@ -85,38 +94,27 @@ const customChecks = {
 // ======================
 // 미션 실행 함수
 // ======================
-export const executeMission = async (mission, setStatus, addLog, setActiveMission) => {
+export const executeMission = async (
+  mission,
+  setStatus,
+  addLog,
+  setActiveMission
+) => {
   if (!mission) return;
 
   if (!mission.startTime) {
     mission.startTime = Date.now();
   }
+
   console.log(`▶️ Mission ${mission.id} 시작 at ${mission.startTime}`);
 
-  switch (mission.id) {
-    case 101: // LED 켜기
-      setStatus((prev) => ({ ...prev, led_status: "ON" }));
-      addLog("명령 실행: led_on", "💡");
-      break;
+  // ✅ 자동 제어 제거 → 사용자 행동을 기다리도록만 처리
+  addLog(`미션 ${mission.id} 시작됨 — 사용자 행동 대기`, "⏳");
 
-    case 102: // LED 끄기
-      setStatus((prev) => ({ ...prev, led_status: "OFF" }));
-      addLog("명령 실행: led_off", "🔌");
-      break;
-
-    case 103: // 순차 제어 (켜고 5초 뒤 끔)
-      setStatus((prev) => ({ ...prev, led_status: "ON" }));
-      addLog("명령 실행: led_on", "💡");
-
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      setStatus((prev) => ({ ...prev, led_status: "OFF" }));
-      addLog("명령 실행: led_off", "⏱️");
-      break;
-
-    default:
-      console.warn("⚠️ 실행 로직이 정의되지 않은 미션:", mission.id);
-  }
+  // 현재 미션을 활성화 상태로 세팅
+  setActiveMission(mission);
 };
+
 
 // ======================
 // 미션 판정 함수
@@ -126,7 +124,7 @@ export function checkMission(mission, status, logs, profile, blocklyCode, course
 
   console.log("🔍 checkMission 호출:", mission.id, mission.type, mission.expected);
 
-  // ✅ 미션 시작 직후(예: <1초)에는 판정 스킵 → 바로 클리어 방지
+  // 도전 시작 직후(<1초)에는 판정 스킵
   if (mission.startTime && Date.now() - mission.startTime < 1000) {
     return false;
   }
@@ -135,14 +133,35 @@ export function checkMission(mission, status, logs, profile, blocklyCode, course
     case "status": {
       const currentVal = status[mission.checkTarget];
       const messages = logs
-        .filter((l) => l.timestamp > (mission.startTime || 0)) // ✅ 시작 이후 로그만
+        .filter((l) => normalizeTs(l.timestamp) > (mission.startTime || 0))
         .map((l) => l.message);
-
-      return mission.expected.some((exp) => {
-        const matcher = statusActionMatchers[mission.checkTarget]?.[exp];
-        return currentVal === exp && matcher && messages.some(matcher);
+    
+      console.log("[CHK:status]", {
+        missionId: mission.id,
+        checkTarget: mission.checkTarget,
+        expected: mission.expected,
+        currentVal,
+        logsSinceStart: messages.length,
+        messages,
       });
+    
+      const ok = mission.expected.some((exp) => {
+        const matcher = statusActionMatchers[mission.checkTarget]?.[exp];
+        const hasAction = messages.some((m) =>
+          matcher ? matcher(m) : m.includes(`led_${exp.toLowerCase()}`)
+        );
+    
+        // ✅ "상태(currentVal)"도 맞고, "도전 이후 행동 로그(hasAction)"도 있어야 성공
+        const pass = currentVal === exp && hasAction;
+    
+        console.log("[CHK:status:each]", { exp, matcher: !!matcher, hasAction, pass });
+        return pass;
+      });
+    
+      console.log("[CHK:status:result]", ok);
+      return ok;
     }
+    
 
     case "blockly":
       return checkBlockly(blocklyCode, mission.expected);
@@ -156,7 +175,9 @@ export function checkMission(mission, status, logs, profile, blocklyCode, course
       return mission.expected.some((keyword) =>
         (mission.lastPrompt || "").includes(keyword)
       );
+
     default:
       return false;
   }
 }
+
