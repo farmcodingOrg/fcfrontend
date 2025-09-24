@@ -70,23 +70,21 @@ const App = () => {
 
   const [eventLogs, setEventLogs] = useState([]);
   const [activeMission, setActiveMission] = useState(null);
+
   // ===== courses 구독 =====
-const [courses, setCourses] = useState(null);
+  const [courses, setCourses] = useState(null);
 
-useEffect(() => {
-  if (!user) return;
+  useEffect(() => {
+    if (!user) return;
 
-  const coursesRef = ref(db, `users/${user.uid}/courses`);
-  const cb = (snap) => {
-    if (snap.val()) setCourses(snap.val());
-  };
-  onValue(coursesRef, cb);
+    const coursesRef = ref(db, `users/${user.uid}/courses`);
+    const cb = (snap) => {
+      if (snap.val()) setCourses(snap.val());
+    };
+    onValue(coursesRef, cb);
 
-  return () => off(coursesRef, "value", cb);
-}, [user]);
-
-
-
+    return () => off(coursesRef, "value", cb);
+  }, [user]);
 
   // ===== 알림 =====
   const showAlert = useCallback((message, type) => {
@@ -94,134 +92,144 @@ useEffect(() => {
     setTimeout(() => setAlert(prev => ({ ...prev, show: false })), 5000);
   }, []);
 
-  // ===== logAndAlert =====
+
+  const lastLogRef = useRef({ message: null, timestamp: 0 });
+
   const logAndAlert = useCallback(async (eventKey, payload) => {
     if (!user) return;
     const { message, icon, type } = EVENT_MAP[eventKey](payload);
-
+    const now = Date.now();
+    const skip =
+      lastLogRef.current.message === message &&
+      now - lastLogRef.current.timestamp < 2000;
+  
+    console.log("[LOG]", {
+      eventKey,
+      message,
+      skip,
+      now,
+      last: lastLogRef.current,
+    });
+  
+    if (skip) return;
+  
+    lastLogRef.current = { message, timestamp: now };
+  
     try {
-      const res = await addEventLog(user.uid, message, icon);
-      setEventLogs(prev => [
-        {
-          id: crypto.randomUUID(),
-          ...res.log,
-          time: new Date(res.log.timestamp).toLocaleTimeString("ko-KR", {
-            hour: "2-digit", minute: "2-digit"
-          })
-        },
-        ...prev,
-      ]);
+      await addEventLog(user.uid, message, icon);
+      console.log("[LOG:pushed]", { uid: user.uid, message, icon });
       showAlert(message, type);
     } catch (err) {
-      console.error("logAndAlert 실패:", err);
+      console.log("[LOG:error]", err);
     }
   }, [user, showAlert]);
+  
+  
 
   // ===== Auth =====
-useEffect(() => {
-  const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-    setIsAuthLoading(false);
-    if (!currentUser) {
-      setUser(null);
-      return;
-    }
-    setUser(currentUser);
-
-    const userRef = ref(db, `users/${currentUser.uid}`);
-    const snapshot = await get(userRef);
-    const userData = snapshot.val();
-
-    if (!snapshot.exists()) {
-      // ✅ 새 유저일 때 전체 기본 구조
-      const baseData = {
-        profile: {
-          ...DEFAULT_PROFILE,
-          email: currentUser.email,
-          displayName: currentUser.displayName,
-          photoURL: currentUser.photoURL,
-          createdAt: Date.now(),
-        },
-        purchases: {},
-        eventLogs: {},
-        smartfarm: { status: latestStatus, commands: {} },
-        courses: {
-          butterhead: {
-            ...BUTTERHEAD_COURSE[0],
-            weeks: Object.fromEntries(
-              BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
-                wi,
-                {
-                  ...w,
-                  missions: Object.fromEntries(
-                    w.missions.map((m, mi) => [
-                      mi,
-                      {
-                        ...m,
-                        status: mi === 0 && wi === 0 ? "unlocked" : "locked",
-                      },
-                    ])
-                  ),
-                },
-              ])
-            ),
-          },
-        },
-      };
-      await set(userRef, baseData);
-    } else {
-      // ✅ 기존 유저인데 courses가 없는 경우 → 추가
-      if (!userData.courses) {
-        const coursesRef = ref(db, `users/${currentUser.uid}/courses`);
-        await set(coursesRef, {
-          butterhead: {
-            ...BUTTERHEAD_COURSE[0],
-            weeks: Object.fromEntries(
-              BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
-                wi,
-                {
-                  ...w,
-                  missions: Object.fromEntries(
-                    w.missions.map((m, mi) => [
-                      mi,
-                      {
-                        ...m,
-                        status: mi === 0 && wi === 0 ? "unlocked" : "locked",
-                      },
-                    ])
-                  ),
-                },
-              ])
-            ),
-          },
-        });
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setIsAuthLoading(false);
+      if (!currentUser) {
+        setUser(null);
+        return;
       }
-    }
+      setUser(currentUser);
 
-    setIsAdmin(ADMIN_UIDS?.includes(currentUser.uid));
-  });
+      const userRef = ref(db, `users/${currentUser.uid}`);
+      const snapshot = await get(userRef);
+      const userData = snapshot.val();
 
-  return () => unsubscribe();
-}, []);
+      if (!snapshot.exists()) {
+        // ✅ 새 유저일 때 전체 기본 구조
+        const baseData = {
+          profile: {
+            ...DEFAULT_PROFILE,
+            email: currentUser.email,
+            displayName: currentUser.displayName,
+            photoURL: currentUser.photoURL,
+            createdAt: Date.now(),
+          },
+          purchases: {},
+          eventLogs: {},
+          smartfarm: { status: latestStatus, commands: {} },
+          courses: {
+            butterhead: {
+              ...BUTTERHEAD_COURSE[0],
+              weeks: Object.fromEntries(
+                BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
+                  wi,
+                  {
+                    ...w,
+                    missions: Object.fromEntries(
+                      w.missions.map((m, mi) => [
+                        mi,
+                        {
+                          ...m,
+                          status: mi === 0 && wi === 0 ? "unlocked" : "locked",
+                        },
+                      ])
+                    ),
+                  },
+                ])
+              ),
+            },
+          },
+        };
+        await set(userRef, baseData);
+      } else {
+        // ✅ 기존 유저인데 courses가 없는 경우 → 추가
+        if (!userData.courses) {
+          const coursesRef = ref(db, `users/${currentUser.uid}/courses`);
+          await set(coursesRef, {
+            butterhead: {
+              ...BUTTERHEAD_COURSE[0],
+              weeks: Object.fromEntries(
+                BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
+                  wi,
+                  {
+                    ...w,
+                    missions: Object.fromEntries(
+                      w.missions.map((m, mi) => [
+                        mi,
+                        {
+                          ...m,
+                          status: mi === 0 && wi === 0 ? "unlocked" : "locked",
+                        },
+                      ])
+                    ),
+                  },
+                ])
+              ),
+            },
+          });
+        }
+      }
 
+      setIsAdmin(ADMIN_UIDS?.includes(currentUser.uid));
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   // ===== 프로필 구독 =====
   useEffect(() => {
-  if (!user) return;
-  const profileRef = ref(db, `users/${user.uid}/profile`);
-  const cb = (snap) => {
-    if (snap.val()) {
-      const profile = snap.val();
-      setUserProfile(profile);
-      if (!profile.tutorialCompleted) {
-        setIsTutorialActive(true);
-      } else {
-        setIsTutorialActive(false);
+    if (!user) return;
+    const profileRef = ref(db, `users/${user.uid}/profile`);
+    const cb = (snap) => {
+      if (snap.val()) {
+        const profile = snap.val();
+        setUserProfile(profile);
+        if (!profile.tutorialCompleted) {
+          setIsTutorialActive(true);
+        } else {
+          setIsTutorialActive(false);
+        }
       }
-    }
-  };
-  onValue(profileRef, cb);
+    };
+    onValue(profileRef, cb);
   return () => off(profileRef, 'value', cb);
-}, [user]);
+  }, [user]);
 
   // ===== 상태 구독 =====
   useEffect(() => {
@@ -248,85 +256,110 @@ useEffect(() => {
     return () => off(logsRef, 'value', cb);
   }, [user]);
 
-  // ===== 미션 판정 =====
-useEffect(() => {
-  if (!activeMission || !user) return;
-
-  const success = checkMission(
-    activeMission,
-    latestStatus,
-    eventLogs,
-    userProfile,
-    blocklyCode,
-    courses
-  );
-
-  if (success) {
-    // ✅ 이미 cleared인지 DB 확인
-    const missionRef = ref(
-      db,
-      `users/${user.uid}/courses/butterhead/weeks/${activeMission.weekIndex}/missions/${activeMission.missionIndex}/status`
+  useEffect(() => {
+    if (!activeMission || !user) return;
+  
+    const filteredLogs = eventLogs.filter((log) => {
+      const ts =
+        typeof log.timestamp === "string"
+          ? new Date(log.timestamp).getTime()
+          : log.timestamp || 0;
+      return ts >= (activeMission.startTime || 0);
+    });
+  
+    const currentVal =
+      activeMission.checkTarget
+        ? latestStatus[activeMission.checkTarget]
+        : undefined;
+  
+    console.log("[MCHK:trigger]", {
+      missionId: activeMission.id,
+      title: activeMission.title,
+      type: activeMission.type,
+      startTime: activeMission.startTime,
+      checkTarget: activeMission.checkTarget,
+      currentVal,
+      eventLogsTotal: eventLogs.length,
+      logsSinceStart: filteredLogs.length,
+    });
+  
+    const success = checkMission(
+      activeMission,
+      latestStatus,
+      filteredLogs,
+      userProfile,
+      blocklyCode,
+      courses
     );
-
-    get(missionRef).then((snap) => {
-      if (snap.val() === "cleared") return; // 이미 완료된 미션이면 중복 처리 X
-
-      // ✅ 미션 클리어
-      set(missionRef, "cleared");
-      logAndAlert("MISSION_SUCCESS", activeMission.title);
-
-      // ✅ 프로필 업데이트 (DB에서 최신 값 읽고 반영)
-      const profileRef = ref(db, `users/${user.uid}/profile`);
-      get(profileRef).then((profileSnap) => {
-      const profile = profileSnap.val() || {};
-
-      const currentLevel = profile.level ?? 1;
-      const currentXp = profile.xp ?? 0;
-      const currentCoins = profile.coins ?? 100;
-
-      const newXp = currentXp + 20;
-      const xpForNext = getXpForNextLevel(currentLevel);
-
-      if (newXp >= xpForNext) {
-        update(profileRef, {
-          level: currentLevel + 1,
-          xp: newXp - xpForNext, // 초과분 carry-over
-          coins: currentCoins + 10,
+  
+    console.log("[MCHK:result]", { missionId: activeMission.id, success });
+  
+    if (success) {
+      const missionRef = ref(
+        db,
+        `users/${user.uid}/courses/butterhead/weeks/${activeMission.weekIndex}/missions/${activeMission.missionIndex}/status`
+      );
+  
+      get(missionRef).then((snap) => {
+        if (snap.val() === "cleared") {
+          console.log("[MCHK:already-cleared]", activeMission.id);
+          return;
+        }
+  
+        set(missionRef, "cleared");
+        console.log("[MCHK:set-cleared]", activeMission.id);
+        logAndAlert("MISSION_SUCCESS", activeMission.title);
+  
+        const profileRef = ref(db, `users/${user.uid}/profile`);
+        get(profileRef).then((profileSnap) => {
+          const profile = profileSnap.val() || {};
+          const currentLevel = profile.level ?? 1;
+          const currentXp = profile.xp ?? 0;
+          const currentCoins = profile.coins ?? 100;
+  
+          const newXp = currentXp + 20;
+          const xpForNext = getXpForNextLevel(currentLevel);
+  
+          if (newXp >= xpForNext) {
+            update(profileRef, {
+              level: currentLevel + 1,
+              xp: newXp - xpForNext,
+              coins: currentCoins + 10,
+            });
+            console.log("[MCHK:level-up]", { from: currentLevel, to: currentLevel + 1 });
+          } else {
+            update(profileRef, {
+              level: currentLevel,
+              xp: newXp,
+              coins: currentCoins + 10,
+            });
+            console.log("[MCHK:xp-up]", { level: currentLevel, xp: newXp });
+          }
         });
-      } else {
-        update(profileRef, {
-          level: currentLevel, // ✅ 항상 포함
-          xp: newXp,
-          coins: currentCoins + 10,
-        });
-      }
       });
-
-      });
-
-      // ✅ 다음 미션 Unlock
+  
       if (activeMission.nextMissionId) {
         const allWeeksRef = ref(db, `users/${user.uid}/courses/butterhead/weeks`);
         get(allWeeksRef).then((snap) => {
-          if (snap.exists()) {
-            const weeks = snap.val();
-            Object.entries(weeks).forEach(([wi, w]) => {
-              Object.entries(w.missions).forEach(([mi, m]) => {
-                if (m.id === activeMission.nextMissionId) {
-                  const nextRef = ref(
-                    db,
-                    `users/${user.uid}/courses/butterhead/weeks/${wi}/missions/${mi}/status`
-                  );
-                  set(nextRef, "unlocked");
-                }
-              });
+          if (!snap.exists()) return;
+          const weeks = snap.val();
+          Object.entries(weeks).forEach(([wi, w]) => {
+            Object.entries(w.missions).forEach(([mi, m]) => {
+              if (m.id === activeMission.nextMissionId) {
+                const nextRef = ref(
+                  db,
+                  `users/${user.uid}/courses/butterhead/weeks/${wi}/missions/${mi}/status`
+                );
+                set(nextRef, "unlocked");
+                console.log("[MCHK:unlock-next]", { nextId: m.id, wi, mi });
+              }
             });
-          }
+          });
         });
       }
-  }
-}, [latestStatus, activeMission, user, blocklyCode, eventLogs, logAndAlert]); 
-
+    }
+  }, [latestStatus, activeMission, user, blocklyCode, eventLogs, userProfile, courses]);
+  
 
   // ===== 명령 실행 =====
   const handleCommand = useCallback((cmd) => {
@@ -349,7 +382,7 @@ useEffect(() => {
   const handlePurchaseCourse = async (cropId) => {
     if (!user) return;
     const profileRef = ref(db, `users/${user.uid}/profile`);
-    await update(profileRef, { currentCrop: cropId }); // ✅ DB 업데이트
+    await update(profileRef, { currentCrop: cropId }); 
     logAndAlert("COURSE_PURCHASE", cropId);
     setActiveModal("mission");
   };
@@ -402,19 +435,6 @@ useEffect(() => {
         applyCooldown
       );
 
-      if (activeMission && activeMission.type === "blockly") {
-        const success = checkMission(
-          activeMission,
-          latestStatus,
-          eventLogs,
-          userProfile,
-          blocklyCode,
-          courses
-        );
-        if (success) logAndAlert("MISSION_SUCCESS", activeMission.title);
-        else logAndAlert("MISSION_FAIL", activeMission.title);
-      }
-
       logAndAlert("CODE_RUN_DONE");
     } catch (e) {
       logAndAlert("CODE_ERROR", e.message);
@@ -422,6 +442,8 @@ useEffect(() => {
   };
 
   // ===== 차트 업데이트 & 온도 경고 =====
+  const prevTempRef = useRef(null);
+
   useEffect(() => {
     const now = new Date();
     const newPoint = {
@@ -437,8 +459,9 @@ useEffect(() => {
     if (latestStatus.temperature !== undefined) {
       if (latestStatus.temperature > userSettings.highTemp) logAndAlert("TEMP_HIGH", latestStatus.temperature);
       else if (latestStatus.temperature < userSettings.lowTemp) logAndAlert("TEMP_LOW", latestStatus.temperature);
+      prevTempRef.current = latestStatus.temperature;
     }
-  }, [latestStatus, userSettings, logAndAlert]);
+  }, [latestStatus.temperature, userSettings]);
 
   // ===== 날씨 API =====
   useEffect(() => {
@@ -579,31 +602,30 @@ useEffect(() => {
           {activeModal === 'code' && <CodeViewModal code={blocklyCode} onClose={() => setActiveModal(null)} />}
           {activeModal === 'mission' && user && (
             <WeeklyCourseModal
-            onClose={() => setActiveModal(null)}
-            onStartMission={(m) => {
-              setActiveMission(m);
-              logAndAlert("MISSION_START", m.title);
-              setActiveModal(null);
-            }}
-            onOpenStore={() => setActiveModal("store")}   // ✅ 스토어 열기 콜백 추가
-            userId={user.uid}
-            userProfile={userProfile}
-            activeMission={activeMission}
-          />
+              onClose={() => setActiveModal(null)}
+              onStartMission={(m) => {
+                startMission(m);           
+                setActiveModal(null);
+              }}
+              onOpenStore={() => setActiveModal("store")}
+              userId={user.uid}
+              userProfile={userProfile}
+              activeMission={activeMission}
+            />
           )}
+
           {activeModal === 'ai' && <AiAssistantModal status={latestStatus} onClose={() => setActiveModal(null)} />}
           {activeModal === 'ai-block' && (
             <AiBlockGeneratorModal
             onClose={() => setActiveModal(null)}
             onGenerate={async (prompt) => {
-              // ✅ DB나 state에 prompt 기록
               setActiveMission((prev) => prev ? { ...prev, lastPrompt: prompt } : prev);
           
               try {
                 setIsGeneratingBlocks(true);
                 const { hint } = await generateBlocksFromPrompt(prompt, activeMission, latestStatus, userProfile);
                 setAiHint(hint);
-                logAndAlert("ASK_AI", prompt); // 원하면 로그도 남기기
+                logAndAlert("ASK_AI", prompt); 
               } finally {
                 setIsGeneratingBlocks(false);
               }
