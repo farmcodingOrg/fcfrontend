@@ -16,6 +16,7 @@ const ControlPanel = ({
 }) => {
   const pumpOn = latestStatus?.pump_status === "ON";
   const ledOn = latestStatus?.led_status === "ON";
+  const FanOn = latestStatus?.fan_status === "ON";
 
   return (
     <div
@@ -83,6 +84,18 @@ const ControlPanel = ({
           }`}
         >
           {ledOn ? "🔌 LED 끄기" : "💡 LED 켜기"}
+
+        </button>
+        {/* LED 제어 */}
+        <button
+          onClick={() => onCommand(FanOn ? "fan_off" : "fan_on")}
+          className={`px-4 py-2 rounded-lg font-semibold transition ${
+            FanOn
+              ? "bg-red-600 hover:bg-red-700 text-white"
+              : "bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100"
+          }`}
+        >
+          {ledOn ? "🔌 환풍기 끄기" : "💡 환풍기 켜기"}
         </button>
 
         {/* 관리자 패널 */}
