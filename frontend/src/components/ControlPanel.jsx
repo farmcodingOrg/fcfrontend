@@ -95,7 +95,7 @@ const ControlPanel = ({
               : "bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100"
           }`}
         >
-          {ledOn ? "🔌 환풍기 끄기" : "💡 환풍기 켜기"}
+          {fanOn ? "🔌 환풍기 끄기" : "💡 환풍기 켜기"}
         </button>
 
         {/* 관리자 패널 */}
