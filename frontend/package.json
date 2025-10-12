@@ -13,12 +13,10 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "devDependencies": {
+  "dependencies": {
     "autoprefixer": "10.4.21",
     "postcss": "8.5.6",
-    "tailwindcss": "3.4.17"
-  },
-  "dependencies": {
+    "tailwindcss": "3.4.17",
     "blockly": "^12.3.0",
     "firebase": "^12.2.1",
     "react": "^19.1.1",
