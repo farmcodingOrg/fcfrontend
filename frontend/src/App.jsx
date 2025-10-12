@@ -48,9 +48,18 @@ const App = () => {
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [latestStatus, setLatestStatus] = useState({
-    temperature: 0, humidity: 0, soil_moisture: 0, co2: 0, lux: 0,
-    pump_status: 'OFF', led_status: 'OFF', fan_status: 'OFF', flap_status: 'CLOSE',
-  });
+          "temperature": 0,
+          "humidity": 0,
+          "soil_moisture": 0,
+          "soil_moisture2": 0,   
+          "co2": 0,
+          "lux": 0,
+          "pump_status": "OFF",
+          "led_status": "OFF",
+          "fan_status": "OFF",
+          "flap_status": "CLOSE",
+          "lcd_status": "OFF"
+        });
 
   const [chartData, setChartData] = useState([]);
   const [weatherData, setWeatherData] = useState({ temperature: 0, humidity: 0, description: "정보 없음" });
@@ -124,93 +133,101 @@ const App = () => {
     }
   }, [user, showAlert]);
   
-  
+// ===== Auth =====
+useEffect(() => {
+  const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    setIsAuthLoading(false);
+    if (!currentUser) {
+      setUser(null);
+      return;
+    }
+    setUser(currentUser);
 
-  // ===== Auth =====
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setIsAuthLoading(false);
-      if (!currentUser) {
-        setUser(null);
-        return;
-      }
-      setUser(currentUser);
+    const uid = currentUser.uid;
+    const userRef = ref(db, `users/${uid}`);
+    const snapshot = await get(userRef);
+    const userData = snapshot.val();
 
-      const userRef = ref(db, `users/${currentUser.uid}`);
-      const snapshot = await get(userRef);
-      const userData = snapshot.val();
+    // 🟩 1️⃣ UID 인덱스 등록 (UNO R4가 user_keys에서 탐색)
+    await set(ref(db, `user_keys/${uid}`), true);
 
-      if (!snapshot.exists()) {
-        // ✅ 새 유저일 때 전체 기본 구조
-        const baseData = {
-          profile: {
-            ...DEFAULT_PROFILE,
-            email: currentUser.email,
-            displayName: currentUser.displayName,
-            photoURL: currentUser.photoURL,
-            createdAt: Date.now(),
+    if (!snapshot.exists()) {
+      // ✅ 새 유저일 때 전체 기본 구조
+      const baseData = {
+        esp_ip: {
+          esp1: "",
+          esp2: ""
+        },
+        profile: {
+          ...DEFAULT_PROFILE,
+          email: currentUser.email,
+          displayName: currentUser.displayName,
+          photoURL: currentUser.photoURL,
+          createdAt: Date.now(),
+        },
+        purchases: {},
+        eventLogs: {},
+        smartfarm: { status: latestStatus, commands: {} },
+        courses: {
+          butterhead: {
+            ...BUTTERHEAD_COURSE[0],
+            weeks: Object.fromEntries(
+              BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
+                wi,
+                {
+                  ...w,
+                  missions: Object.fromEntries(
+                    w.missions.map((m, mi) => [
+                      mi,
+                      {
+                        ...m,
+                        status: mi === 0 && wi === 0 ? "unlocked" : "locked",
+                      },
+                    ])
+                  ),
+                },
+              ])
+            ),
           },
-          purchases: {},
-          eventLogs: {},
-          smartfarm: { status: latestStatus, commands: {} },
-          courses: {
-            butterhead: {
-              ...BUTTERHEAD_COURSE[0],
-              weeks: Object.fromEntries(
-                BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
-                  wi,
-                  {
-                    ...w,
-                    missions: Object.fromEntries(
-                      w.missions.map((m, mi) => [
-                        mi,
-                        {
-                          ...m,
-                          status: mi === 0 && wi === 0 ? "unlocked" : "locked",
-                        },
-                      ])
-                    ),
-                  },
-                ])
-              ),
-            },
+        },
+      };
+      await set(userRef, baseData);
+      console.log(`✅ 새 사용자 등록 및 user_keys 연결 완료: ${uid}`);
+    } else {
+      // ✅ 기존 유저 → courses 없으면 추가
+      if (!userData.courses) {
+        const coursesRef = ref(db, `users/${uid}/courses`);
+        await set(coursesRef, {
+          butterhead: {
+            ...BUTTERHEAD_COURSE[0],
+            weeks: Object.fromEntries(
+              BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
+                wi,
+                {
+                  ...w,
+                  missions: Object.fromEntries(
+                    w.missions.map((m, mi) => [
+                      mi,
+                      {
+                        ...m,
+                        status: mi === 0 && wi === 0 ? "unlocked" : "locked",
+                      },
+                    ])
+                  ),
+                },
+              ])
+            ),
           },
-        };
-        await set(userRef, baseData);
-      } else {
-        // ✅ 기존 유저인데 courses가 없는 경우 → 추가
-        if (!userData.courses) {
-          const coursesRef = ref(db, `users/${currentUser.uid}/courses`);
-          await set(coursesRef, {
-            butterhead: {
-              ...BUTTERHEAD_COURSE[0],
-              weeks: Object.fromEntries(
-                BUTTERHEAD_COURSE[0].weeks.map((w, wi) => [
-                  wi,
-                  {
-                    ...w,
-                    missions: Object.fromEntries(
-                      w.missions.map((m, mi) => [
-                        mi,
-                        {
-                          ...m,
-                          status: mi === 0 && wi === 0 ? "unlocked" : "locked",
-                        },
-                      ])
-                    ),
-                  },
-                ])
-              ),
-            },
-          });
-        }
+        });
       }
+    }
 
-      setIsAdmin(ADMIN_UIDS?.includes(currentUser.uid));
-    });
+    setIsAdmin(ADMIN_UIDS?.includes(uid));
+  });
 
-    return () => unsubscribe();
-  }, []);
+  return () => unsubscribe();
+}, []);
+
 
   // ===== 프로필 구독 =====
   useEffect(() => {
@@ -371,8 +388,13 @@ const App = () => {
       case "led_off": newStatus.led_status = "OFF"; break;
       case "pump_on": newStatus.pump_status = "ON"; break;
       case "pump_off": newStatus.pump_status = "OFF"; break;
+      case "fan_on": newStatus.fan_status = "ON"; break;
+      case "fan_off": newStatus.fan_status = "OFF"; break;
       default: break;
     }
+
+    const statusRef = ref(db, `users/${user.uid}/smartfarm/status`);
+    update(statusRef, newStatus);
 
     sendCommand(user.uid, cmd);
     logAndAlert("COMMAND", cmd);
