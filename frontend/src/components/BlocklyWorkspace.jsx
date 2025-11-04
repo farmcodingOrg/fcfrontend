@@ -221,6 +221,7 @@ javascriptGenerator.forBlock["logic_boolean"] = (block) => {
 
 };
 
+
 /* ========= 툴박스 XML ========= */
 const toolboxXml = `
   <xml id="toolbox" style="display: none">
@@ -288,6 +289,22 @@ const BlocklyWorkspace = forwardRef(({ onCodeChange }, ref) => {
       renderer: "zelos",
       theme: DarkTheme,
       scrollbars: false,
+    });
+
+
+    const baseVariables = [
+      "temperature",
+      "humidity",
+      "soil_moisture",
+      "co2",
+      "lux",
+    ];
+    
+    // 기존 변수 목록에 없으면 생성
+    baseVariables.forEach((name) => {
+      if (!workspace.current.getVariable(name)) {
+        workspace.current.createVariable(name);
+      }
     });
   
     setTimeout(() => {
