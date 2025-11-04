@@ -51,7 +51,6 @@ const App = () => {
           "temperature": 0,
           "humidity": 0,
           "soil_moisture": 0,
-          "soil_moisture2": 0,   
           "co2": 0,
           "lux": 0,
           "pump_status": "OFF",
